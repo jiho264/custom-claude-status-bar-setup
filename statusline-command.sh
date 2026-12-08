@@ -42,7 +42,8 @@ if exp:
     cache_str = f'TTL {left//60:02d}:{left%60:02d}'
 else:
     cache_str = 'TTL --:--'
-# git: tracked changes vs HEAD (untracked ignored); always shown, 0 when clean
+# git: powerlevel10k notation (ascii style) and colors; zero counts are hidden
+# branch <behind >ahead *stashes ~conflicted +staged !unstaged ?untracked (+added -deleted)
 cwd = (d.get('workspace') or {}).get('current_dir') or d.get('cwd') or os.getcwd()
 def git(*args):
     try:
@@ -50,15 +51,51 @@ def git(*args):
                               capture_output=True, text=True, timeout=5).stdout
     except Exception:
         return ''
-n_files = add = dele = 0
-if git('rev-parse', '--is-inside-work-tree').strip() == 'true':
+def git_segment():
+    status = git('status', '--porcelain', '--branch').splitlines()
+    if not status:
+        return ''   # not a git repository
+    clean, modified, untracked_c, conflicted_c = (f'\033[38;5;{n}m' for n in (76, 178, 39, 196))
+    head = status[0][3:]
+    branch = head.split('...')[0].replace('No commits yet on ', '')
+    if branch == 'HEAD (no branch)':
+        branch = '@' + git('rev-parse', '--short=8', 'HEAD').strip()
+    parts = [f'{clean}{branch}{R}']
+
+    def count(key):
+        return head.split(key)[1].split(',')[0].split(']')[0] if key in head else ''
+    behind, ahead = count('behind '), count('ahead ')
+    sync = (f'<{behind}' if behind else '') + (f'>{ahead}' if ahead else '')
+    if sync:
+        parts.append(f'{clean}{sync}{R}')
+
+    staged = unstaged = untracked = conflicted = 0
+    for line in status[1:]:
+        xy = line[:2]
+        if xy == '??':
+            untracked += 1
+        elif 'U' in xy or xy in ('AA', 'DD'):
+            conflicted += 1
+        else:
+            staged += xy[0] != ' '
+            unstaged += xy[1] != ' '
+    stashes = len(git('stash', 'list').splitlines())
+    for n, mark, color in ((stashes, '*', clean), (conflicted, '~', conflicted_c),
+                           (staged, '+', modified), (unstaged, '!', modified),
+                           (untracked, '?', untracked_c)):
+        if n:
+            parts.append(f'{color}{mark}{n}{R}')
+
+    add = dele = 0
     for line in git('diff', 'HEAD', '--numstat').splitlines():
-        parts = line.split('\t')
-        if len(parts) < 3: continue
-        n_files += 1
-        if parts[0].isdigit(): add += int(parts[0])
-        if parts[1].isdigit(): dele += int(parts[1])   # binary files show '-'
-git_str = f" | git diff {n_files} files {GREEN}+{add}{R} {RED}-{dele}{R}"
+        f = line.split('\t')
+        if len(f) < 3: continue
+        if f[0].isdigit(): add += int(f[0])
+        if f[1].isdigit(): dele += int(f[1])   # binary files show '-'
+    if add or dele:
+        parts.append(f'({GREEN}+{add}{R} {RED}-{dele}{R})')
+    return ' | ' + ' '.join(parts)
+git_str = git_segment()
 
 print(f"{model.lower().replace(' ', '-')}-{effort} | ctx: {clr(pct)}{pct}%{R} ({cache_str}){git_str} | 5h: {clr(r5)}{r5}%{R} {GRAY}{reset5_str}{R} | 7d: {clr(r7)}{r7}%{R} {GRAY}{reset7_str}{R} | ${cost:.1f}")
 PY

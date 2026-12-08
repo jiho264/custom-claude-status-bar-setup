@@ -5,12 +5,23 @@ A custom status line for Claude Code.
 Example output:
 
 ```
-haiku-low | ctx: 12% (TTL 04:59) | git diff 1 files +281 -266 | 5h: 75% (↺2h10m) | 7d: 95% (↺3d04h) | $1.2
+haiku-low | ctx: 12% (TTL 04:59) | main >1 +1 !2 ?3 (+281 -266) | 5h: 75% (↺2h10m) | 7d: 95% (↺3d04h) | $1.2
 ```
 
 - `ctx`: context window usage.
 - `TTL`: time left until the prompt cache expires.
-- `git diff N files +A -D`: number of tracked files changed relative to **HEAD**, plus added/deleted line counts for the current working directory. Untracked files are excluded. With no changes it shows `0 files +0 -0`.
+- `main ...`: git status of the current directory in [powerlevel10k](https://github.com/romkatv/powerlevel10k) notation (ascii style). Zero counts are hidden.
+
+  | Symbol | Meaning |
+  |---|---|
+  | `main`, `@1a2b3c4d` | branch, or commit when HEAD is detached |
+  | `<N` `>N` | commits behind / ahead of the upstream |
+  | `*N` | stashes |
+  | `~N` | conflicted files |
+  | `+N` | staged files |
+  | `!N` | unstaged files |
+  | `?N` | untracked entries (a new directory counts once) |
+  | `(+A -D)` | added / deleted lines relative to **HEAD** (untracked files excluded) |
 - `5h`, `7d`: usage-limit percentages and reset times. The percentage is green below 70%, orange at 70% and above, and red at 90% and above.
 
 ## Requirements
@@ -48,5 +59,5 @@ Restart Claude Code after installing to apply the change.
 ## Notes
 
 - The git segment runs `git --no-optional-locks`, so refreshing every second does not take the index lock.
-- Outside a git repository, the git segment shows `0 files +0 -0`.
+- Outside a git repository, the git segment is hidden.
 - The script runs git in `workspace.current_dir` from the JSON on stdin, falling back to `cwd`.
