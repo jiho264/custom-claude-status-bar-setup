@@ -6,7 +6,15 @@ import json, os, datetime, subprocess
 
 d = json.loads(os.environ['STATUSLINE_INPUT'])
 
-pct = int(d.get('context_window', {}).get('used_percentage', 0))
+ctx = d.get('context_window') or {}
+pct = int(ctx.get('used_percentage') or 0)
+# same token sum as used_percentage: input + cache write + cache read
+usage = ctx.get('current_usage') or {}
+used = sum(usage.get(k) or 0 for k in ('input_tokens', 'cache_creation_input_tokens', 'cache_read_input_tokens'))
+size = ctx.get('context_window_size') or 0
+def tokens(n):
+    return f'{n / 1e6:g}M' if n >= 1e6 else f'{n / 1000:3.0f}k'
+tok_str = f' {tokens(used)}/{tokens(size)}' if size else ''
 cost = d.get('cost', {}).get('total_cost_usd', 0)
 rl = d.get('rate_limits', {}) or {}
 r5_obj = rl.get('five_hour') or {}
@@ -39,9 +47,9 @@ effort = (d.get('effort') or {}).get('level', '?')
 exp = (d.get('prompt_cache') or {}).get('expires_at')
 if exp:
     left = max(0, int(exp - datetime.datetime.now().timestamp()))
-    cache_str = f'TTL {left//60:02d}:{left%60:02d}'
+    cache_str = f'{left//60:02d}m{left%60:02d}s'
 else:
-    cache_str = 'TTL --:--'
+    cache_str = '--m--s'
 # git: powerlevel10k notation (ascii style) and colors; zero counts are hidden
 # branch <behind >ahead *stashes ~conflicted +staged !unstaged ?untracked (+added -deleted)
 cwd = (d.get('workspace') or {}).get('current_dir') or d.get('cwd') or os.getcwd()
@@ -97,5 +105,5 @@ def git_segment():
     return ' | ' + ' '.join(parts)
 git_str = git_segment()
 
-print(f"{model.lower().replace(' ', '-')}-{effort} | ctx: {clr(pct)}{pct}%{R} ({cache_str}){git_str} | 5h: {clr(r5)}{r5}%{R} {GRAY}{reset5_str}{R} | 7d: {clr(r7)}{r7}%{R} {GRAY}{reset7_str}{R} | ${cost:.1f}")
+print(f"{model.lower().replace(' ', '-')}-{effort} | ctx: {clr(pct)}{pct}%{R}{tok_str} ({cache_str}){git_str} | 5h: {clr(r5)}{r5}%{R} {GRAY}{reset5_str}{R} | 7d: {clr(r7)}{r7}%{R} {GRAY}{reset7_str}{R} | ${cost:.1f}")
 PY

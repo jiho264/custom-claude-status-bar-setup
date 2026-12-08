@@ -5,11 +5,11 @@ A custom status line for Claude Code.
 Example output:
 
 ```
-haiku-low | ctx: 12% (TTL 04:59) | main >1 +1 !2 ?3 (+281 -266) | 5h: 75% (↺2h10m) | 7d: 95% (↺3d04h) | $1.2
+haiku-low | ctx: 12% 120k/1M (04m59s) | main >1 +1 !2 ?3 (+281 -266) | 5h: 75% (↺2h10m) | 7d: 95% (↺3d04h) | $1.2
 ```
 
-- `ctx`: context window usage.
-- `TTL`: time left until the prompt cache expires.
+- `ctx`: context window usage, as a percentage and as used / total tokens (`k`, or `M` from one million).
+- `(00m00s)`: time left until the prompt cache expires.
 - `main ...`: git status of the current directory in [powerlevel10k](https://github.com/romkatv/powerlevel10k) notation (ascii style). Zero counts are hidden.
 
   | Symbol | Meaning |
