@@ -61,3 +61,7 @@ Restart Claude Code after installing to apply the change.
 - The git segment runs `git --no-optional-locks`, so refreshing every second does not take the index lock.
 - Outside a git repository, the git segment is hidden.
 - The script runs git in `workspace.current_dir` from the JSON on stdin, falling back to `cwd`.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
