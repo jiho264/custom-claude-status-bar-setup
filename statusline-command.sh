@@ -18,31 +18,34 @@ def tokens(n):
 # which the JSON does not give: recover it as used / percentage, and remember it per model for when the
 # percentage is too small (a whole number) to divide by accurately.
 def window(used, pct, size):
-    model_id = ''.join(c for c in d.get('model', {}).get('id', '') if c.isalnum() or c == '-')
+    model_id = ''.join(c for c in (d.get('model') or {}).get('id', '') if c.isalnum() or c == '-')
     path = os.path.expanduser(f'~/.cache/claude-statusline/window-{model_id}')
-    if pct >= 25 and used:
-        w = min(round(used * 100 / pct / 50000) * 50000, size)
+    try:
+        with open(path) as f:
+            saved = int(f.read())
+    except (OSError, ValueError):
+        saved = None
+    # at 100 % the usage may be past the window, so it cannot be divided back out
+    if not (25 <= pct < 100 and used):
+        return min(saved, size) if saved else size
+    w = min(round(used * 100 / pct / 50000) * 50000, size)
+    if w != saved:   # this runs every second: write only on change
         try:
             os.makedirs(os.path.dirname(path), exist_ok=True)
             with open(path, 'w') as f:
                 f.write(str(w))
         except OSError:
             pass
-        return w
-    try:
-        with open(path) as f:
-            return min(int(f.read()), size)
-    except (OSError, ValueError):
-        return size
+    return w
 if size:
     size = window(used, pct, size)
 tok_str = f' {tokens(used)}/{tokens(size)}' if size else ''
-cost = d.get('cost', {}).get('total_cost_usd', 0)
+cost = (d.get('cost') or {}).get('total_cost_usd') or 0
 rl = d.get('rate_limits', {}) or {}
 r5_obj = rl.get('five_hour') or {}
 r7_obj = rl.get('seven_day') or {}
-r5 = int(r5_obj.get('used_percentage', 0))
-r7 = int(r7_obj.get('used_percentage', 0))
+r5 = int(r5_obj.get('used_percentage') or 0)
+r7 = int(r7_obj.get('used_percentage') or 0)
 
 def remaining_str(ts):
     if not ts:
@@ -117,7 +120,8 @@ def git_segment():
             parts.append(f'{color}{mark}{n}{R}')
 
     add = dele = 0
-    for line in git('diff', 'HEAD', '--numstat').splitlines():
+    changed = staged or unstaged or conflicted   # a clean tree needs no diff
+    for line in (git('diff', 'HEAD', '--numstat').splitlines() if changed else []):
         f = line.split('\t')
         if len(f) < 3: continue
         if f[0].isdigit(): add += int(f[0])
