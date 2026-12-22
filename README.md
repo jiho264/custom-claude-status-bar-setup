@@ -9,6 +9,7 @@ haiku-low | ctx: 12% 120k/1M (04m59s) | main >1 +1 !2 ?3 (+281 -266) | 5h: 75% (
 ```
 
 - `ctx`: context window usage, as a percentage and as used / total tokens (`k`, or `M` from one million).
+  The total is the auto-compact window, not the model maximum: the status JSON only gives the maximum, so it is recovered as used / percentage (from 25 %, remembered per model in `~/.cache/claude-statusline/`; before that the maximum is shown).
 - `(00m00s)`: time left until the prompt cache expires.
 - `main ...`: git status of the current directory in [powerlevel10k](https://github.com/romkatv/powerlevel10k) notation (ascii style). Zero counts are hidden.
 

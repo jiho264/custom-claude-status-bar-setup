@@ -14,6 +14,28 @@ used = sum(usage.get(k) or 0 for k in ('input_tokens', 'cache_creation_input_tok
 size = ctx.get('context_window_size') or 0
 def tokens(n):
     return f'{n / 1e6:g}M' if n >= 1e6 else f'{n / 1000:3.0f}k'
+# context_window_size is the model's maximum, but used_percentage counts against the auto-compact window,
+# which the JSON does not give: recover it as used / percentage, and remember it per model for when the
+# percentage is too small (a whole number) to divide by accurately.
+def window(used, pct, size):
+    model_id = ''.join(c for c in d.get('model', {}).get('id', '') if c.isalnum() or c == '-')
+    path = os.path.expanduser(f'~/.cache/claude-statusline/window-{model_id}')
+    if pct >= 25 and used:
+        w = min(round(used * 100 / pct / 50000) * 50000, size)
+        try:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, 'w') as f:
+                f.write(str(w))
+        except OSError:
+            pass
+        return w
+    try:
+        with open(path) as f:
+            return min(int(f.read()), size)
+    except (OSError, ValueError):
+        return size
+if size:
+    size = window(used, pct, size)
 tok_str = f' {tokens(used)}/{tokens(size)}' if size else ''
 cost = d.get('cost', {}).get('total_cost_usd', 0)
 rl = d.get('rate_limits', {}) or {}
